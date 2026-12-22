@@ -29,21 +29,21 @@ public struct TurboModuleMacro: MemberMacro {
     for member in classDecl.memberBlock.members {
       guard let funcDecl = member.decl.as(FunctionDeclSyntax.self),
             let attribute = funcDecl.attributes.attribute(named: "TurboMethod"),
-            let method = try? ExportedMethod(funcDecl: funcDecl, attribute: attribute, className: className) // errors: @TurboMethod
+            let method = try? ExportedMethod(funcDecl: funcDecl, attribute: attribute) // errors: @TurboMethod
       else { continue }
 
       guard names.insert(method.jsName).inserted else {
         context.diagnose(Diagnostic(node: attribute, message: ErrorMessage.duplicate))
         continue
       }
-      methods.append("    \(method.registration),")
+      methods.append("    \(method.registration(className: className)),")
     }
 
     return [
       """
       @section("__DATA,__mod_init_func")
       static let initialize_\(raw: className): @convention(c) () -> Void = {
-        STMRegisterModule(\(raw: className).self, "\(raw: node.stringArgument("jsName") ?? className)", [
+        registerTurboModule(\(raw: className).self, "\(raw: node.stringArgument("jsName") ?? className)", [
       \(raw: methods.joined(separator: "\n"))
         ])
       }

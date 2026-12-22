@@ -1,5 +1,3 @@
-@_exported import SwiftTurboModuleCore
-
 /// Exports a Swift class to JavaScript as a TurboModule (New Architecture, no legacy bridge).
 ///
 /// The class must inherit from `NSObject`. The macro registers the class and its `@TurboMethod`s

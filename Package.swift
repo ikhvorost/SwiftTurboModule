@@ -27,14 +27,11 @@ let package = Package(
         .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
       ]
     ),
-    // Public API: macro declarations + re-export of the registry
+    // Public API: macro declarations + registry types (ObjCMethod, ObjCMethodKind, registerTurboModule)
     .target(
       name: "SwiftTurboModule",
-      dependencies: ["SwiftTurboModuleMacros", "SwiftTurboModuleCore"]
-    ),
-    // Plain Objective-C registry, no React dependency
-    .target(
-      name: "SwiftTurboModuleCore"
+      dependencies: ["SwiftTurboModuleMacros"],
+      swiftSettings: [.enableExperimentalFeature("Extern")]
     ),
     .testTarget(
       name: "SwiftTurboModuleTests",

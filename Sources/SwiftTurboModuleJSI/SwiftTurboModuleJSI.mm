@@ -1,22 +1,31 @@
 // JSI layer of SwiftTurboModule. Add this file to the app target: it needs React Native's headers.
 //
-// @section init -> STMRegisterModule -> SwiftTurboModule (ObjCTurboModule + method list) -> registerCxxModuleToGlobalModuleMap
+// @section init -> registerTurboModule -> SwiftTurboModule (ObjCTurboModule + method list) -> registerCxxModuleToGlobalModuleMap
 //
 // Argument/result conversion, promises and threading are React Native's own `ObjCTurboModule::invokeObjCMethod`,
 // the same path codegen modules use.
 
-#if __has_include(<SwiftTurboModuleCore/SwiftTurboModuleCore.h>)
-#import <SwiftTurboModuleCore/SwiftTurboModuleCore.h>
-#else
-#import "SwiftTurboModuleCore.h"
-#endif
-
+#import <Foundation/Foundation.h>
 #import <React/RCTBridgeModule.h>
 #import <ReactCommon/CxxTurboModuleUtils.h>
 #import <ReactCommon/RCTTurboModule.h>
 
 using namespace facebook;
 using namespace facebook::react;
+
+// Declared in Swift (Sources/SwiftTurboModule/ObjCMethod.swift): keep in sync.
+typedef NS_ENUM(NSInteger, ObjCMethodKind) {
+  ObjCMethodKindVoid,
+  ObjCMethodKindObject,
+  ObjCMethodKindPromise,
+};
+
+@interface ObjCMethod : NSObject
+@property (nonatomic, readonly) NSString *jsName;
+@property (nonatomic, readonly) SEL selector;
+@property (nonatomic, readonly) NSInteger argCount;
+@property (nonatomic, readonly) ObjCMethodKind kind;
+@end
 
 namespace {
 
@@ -34,9 +43,9 @@ class QueueInvoker : public NativeMethodCallInvoker {
 
 class SwiftTurboModule : public ObjCTurboModule {
  public:
-  SwiftTurboModule(const InitParams &params, NSArray<STMMethod *> *methods) : ObjCTurboModule(params)
+  SwiftTurboModule(const InitParams &params, NSArray<ObjCMethod *> *methods) : ObjCTurboModule(params)
   {
-    for (STMMethod *method in methods) methods_[method.jsName.UTF8String] = method;
+    for (ObjCMethod *method in methods) methods_[method.jsName.UTF8String] = method;
   }
 
  protected:
@@ -47,9 +56,9 @@ class SwiftTurboModule : public ObjCTurboModule {
     auto it = methods_.find(name);
     if (it == methods_.end()) return ObjCTurboModule::create(rt, propName);
 
-    STMMethod *method = it->second;
-    TurboModuleMethodValueKind kind = method.kind == STMMethodKindPromise ? PromiseKind
-        : method.kind == STMMethodKindObject                          ? ObjectKind
+    ObjCMethod *method = it->second;
+    TurboModuleMethodValueKind kind = method.kind == ObjCMethodKindPromise ? PromiseKind
+        : method.kind == ObjCMethodKindObject                          ? ObjectKind
                                                                       : VoidKind;
     return jsi::Function::createFromHostFunction(
         rt, propName, (unsigned int)method.argCount,
@@ -66,13 +75,17 @@ class SwiftTurboModule : public ObjCTurboModule {
     return TurboModuleConvertUtils::convertObjCObjectToJSIValue(rt, result);
   }
 
-  std::unordered_map<std::string, STMMethod *> methods_;
+  std::unordered_map<std::string, ObjCMethod *> methods_;
 };
 
 } // namespace
 
-void STMRegisterModule(Class moduleClass, NSString *jsName, NSArray<STMMethod *> *methods)
+/// Called from Swift (ObjCMethod.swift), which passes ObjC objects as pointers.
+extern "C" void registerTurboModule(void *classPtr, void *jsNamePtr, void *methodsPtr)
 {
+  Class moduleClass = (__bridge Class)classPtr;
+  NSString *jsName = (__bridge NSString *)jsNamePtr;
+  NSArray<ObjCMethod *> *methods = (__bridge NSArray<ObjCMethod *> *)methodsPtr;
   std::string name = jsName.UTF8String;
   registerCxxModuleToGlobalModuleMap(name, [=](std::shared_ptr<CallInvoker> jsInvoker) -> std::shared_ptr<TurboModule> {
     ObjCTurboModule::InitParams params = {

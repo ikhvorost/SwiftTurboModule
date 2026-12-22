@@ -1,10 +1,13 @@
 import SwiftSyntax
 import SwiftDiagnostics
 
-/// A validated `@TurboMethod` and its `STMMethod(...)` registration code.
+/// A validated `@TurboMethod`, shared by both macros: `@TurboMethod` reports its errors,
+/// `@TurboModule` generates its `ObjCMethod(...)` registration.
 struct ExportedMethod {
   let jsName: String
-  let registration: String
+  private let selector: String
+  private let argCount: Int
+  private let kind: String
 
   /// Types that Objective-C passes by value; a sync result must be an object.
   private static let primitives: Set<String> = [
@@ -12,7 +15,7 @@ struct ExportedMethod {
     "Double", "Float", "CGFloat", "Bool",
   ]
 
-  init(funcDecl: FunctionDeclSyntax, attribute: AttributeSyntax, className: String) throws(Diagnostic) {
+  init(funcDecl: FunctionDeclSyntax, attribute: AttributeSyntax) throws(Diagnostic) {
     guard funcDecl.attributes.attribute(named: "objc") != nil else {
       throw Diagnostic(node: funcDecl.name, message: ErrorMessage.objcOnly)
     }
@@ -26,22 +29,25 @@ struct ExportedMethod {
     // Strip attributes such as `@escaping`, which promise blocks need in Swift.
     let types = params.map { ($0.type.as(AttributedTypeSyntax.self)?.baseType ?? $0.type).trimmedDescription }
     let isPromise = types.suffix(2) == ["RCTPromiseResolveBlock", "RCTPromiseRejectBlock"]
+    let returnType = signature.returnClause?.type.trimmedDescription ?? "Void"
 
-    let kind: String
     if isPromise {
       kind = ".promise"
-    } else if let returnClause = signature.returnClause, !["Void", "()"].contains(returnClause.type.trimmedDescription) {
-      if Self.primitives.contains(returnClause.type.trimmedDescription) {
-        throw Diagnostic(node: returnClause, message: ErrorMessage.mustBeObject)
-      }
-      kind = ".object"
-    } else {
+    } else if returnType == "Void" || returnType == "()" {
       kind = ".void"
+    } else if Self.primitives.contains(returnType), let returnClause = signature.returnClause {
+      throw Diagnostic(node: returnClause, message: ErrorMessage.mustBeObject)
+    } else {
+      kind = ".object"
     }
 
     let name = funcDecl.name.plainName
-    let selector = params.isEmpty ? name : "\(name)(\(params.map { "\($0.firstName.plainName):" }.joined()))"
+    selector = params.isEmpty ? name : "\(name)(\(params.map { "\($0.firstName.plainName):" }.joined()))"
+    argCount = params.count - (isPromise ? 2 : 0)
     jsName = attribute.stringArgument("jsName") ?? name
-    registration = "STMMethod(jsName: \"\(jsName)\", selector: #selector(\(className).\(selector)), argCount: \(params.count - (isPromise ? 2 : 0)), kind: \(kind))"
+  }
+
+  func registration(className: String) -> String {
+    "ObjCMethod(jsName: \"\(jsName)\", selector: #selector(\(className).\(selector)), argCount: \(argCount), kind: \(kind))"
   }
 }
