@@ -5,7 +5,11 @@
 // Argument/result conversion, promises and threading are React Native's own `ObjCTurboModule::invokeObjCMethod`,
 // the same path codegen modules use.
 
+#if __has_include(<SwiftTurboModuleCore/SwiftTurboModuleCore.h>)
 #import <SwiftTurboModuleCore/SwiftTurboModuleCore.h>
+#else
+#import "SwiftTurboModuleCore.h"
+#endif
 
 #import <React/RCTBridgeModule.h>
 #import <ReactCommon/CxxTurboModuleUtils.h>

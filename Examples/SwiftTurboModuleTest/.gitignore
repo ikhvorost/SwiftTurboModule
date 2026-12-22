@@ -1,0 +1,19 @@
+# Node
+node_modules/
+npm-debug.log*
+yarn-error.log
+.metro-health-check*
+
+# CocoaPods
+ios/Pods/
+
+# Ruby (Bundler)
+vendor/bundle/
+
+# Xcode
+ios/build/
+ios/.xcode.env.local
+
+# JS bundle generated at build time
+*.jsbundle
+*.jsbundle.map

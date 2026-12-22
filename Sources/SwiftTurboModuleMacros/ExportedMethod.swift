@@ -23,7 +23,8 @@ struct ExportedMethod {
     }
 
     let params = Array(signature.parameterClause.parameters)
-    let types = params.map { $0.type.trimmedDescription }
+    // Strip attributes such as `@escaping`, which promise blocks need in Swift.
+    let types = params.map { ($0.type.as(AttributedTypeSyntax.self)?.baseType ?? $0.type).trimmedDescription }
     let isPromise = types.suffix(2) == ["RCTPromiseResolveBlock", "RCTPromiseRejectBlock"]
 
     let kind: String

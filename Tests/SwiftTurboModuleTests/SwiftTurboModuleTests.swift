@@ -72,7 +72,7 @@ final class SwiftTurboModuleTests: XCTestCase {
         @TurboMethod
         @objc func clear() -> () {}
         @TurboMethod
-        @objc func load(url: String, resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {}
+        @objc func load(url: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {}
       }
       """,
       expandedSource:
@@ -81,7 +81,7 @@ final class SwiftTurboModuleTests: XCTestCase {
         @objc func add(_ a: Double, b: Double) -> NSNumber { NSNumber(value: a + b) }
         @objc func reset() {}
         @objc func clear() -> () {}
-        @objc func load(url: String, resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock) {}
+        @objc func load(url: String, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {}
 
         @section("__DATA,__mod_init_func")
         static let initialize_Calc: @convention(c) () -> Void = {
