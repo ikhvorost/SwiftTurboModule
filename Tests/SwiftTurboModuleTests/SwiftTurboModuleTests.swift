@@ -25,7 +25,7 @@ final class SwiftTurboModuleTests: XCTestCase {
 
         @section("__DATA,__mod_init_func")
         static let initialize_Calc: @convention(c) () -> Void = {
-          registerTurboModule(Calc.self, "Calc", [
+          STMRegisterModule(Calc.self, "Calc", [
 
           ])
         }
@@ -49,7 +49,7 @@ final class SwiftTurboModuleTests: XCTestCase {
 
         @section("__DATA,__mod_init_func")
         static let initialize_Calc: @convention(c) () -> Void = {
-          registerTurboModule(Calc.self, "Calculator", [
+          STMRegisterModule(Calc.self, "Calculator", [
 
           ])
         }
@@ -85,7 +85,7 @@ final class SwiftTurboModuleTests: XCTestCase {
 
         @section("__DATA,__mod_init_func")
         static let initialize_Calc: @convention(c) () -> Void = {
-          registerTurboModule(Calc.self, "Calc", [
+          STMRegisterModule(Calc.self, "Calc", [
             ObjCMethod(jsName: "add", selector: #selector(Calc.add(_:b:)), argCount: 2, kind: .object),
             ObjCMethod(jsName: "reset", selector: #selector(Calc.reset), argCount: 0, kind: .void),
             ObjCMethod(jsName: "clear", selector: #selector(Calc.clear), argCount: 0, kind: .void),
@@ -118,7 +118,7 @@ final class SwiftTurboModuleTests: XCTestCase {
 
         @section("__DATA,__mod_init_func")
         static let initialize_Calc: @convention(c) () -> Void = {
-          registerTurboModule(Calc.self, "Calc", [
+          STMRegisterModule(Calc.self, "Calc", [
             ObjCMethod(jsName: "log", selector: #selector(Calc.print(message:)), argCount: 1, kind: .void),
             ObjCMethod(jsName: "default", selector: #selector(Calc.default), argCount: 0, kind: .object),
           ])
@@ -147,7 +147,7 @@ final class SwiftTurboModuleTests: XCTestCase {
 
         @section("__DATA,__mod_init_func")
         static let initialize_Calc: @convention(c) () -> Void = {
-          registerTurboModule(Calc.self, "Calc", [
+          STMRegisterModule(Calc.self, "Calc", [
 
           ])
         }
@@ -239,7 +239,7 @@ final class SwiftTurboModuleTests: XCTestCase {
 
         @section("__DATA,__mod_init_func")
         static let initialize_Calc: @convention(c) () -> Void = {
-          registerTurboModule(Calc.self, "Calc", [
+          STMRegisterModule(Calc.self, "Calc", [
             ObjCMethod(jsName: "add", selector: #selector(Calc.add), argCount: 0, kind: .void),
           ])
         }

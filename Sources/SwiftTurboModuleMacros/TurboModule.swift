@@ -43,7 +43,7 @@ public struct TurboModuleMacro: MemberMacro {
       """
       @section("__DATA,__mod_init_func")
       static let initialize_\(raw: className): @convention(c) () -> Void = {
-        registerTurboModule(\(raw: className).self, "\(raw: node.stringArgument("jsName") ?? className)", [
+        STMRegisterModule(\(raw: className).self, "\(raw: node.stringArgument("jsName") ?? className)", [
       \(raw: methods.joined(separator: "\n"))
         ])
       }

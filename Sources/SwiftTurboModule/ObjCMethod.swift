@@ -1,7 +1,7 @@
 import Foundation
 
 // Registry types used by the code that `@TurboModule` generates.
-// SwiftTurboModuleJSI.mm declares the same ObjC interface by hand: keep both in sync.
+// Sources/SwiftTurboModuleJSI/ObjCMethod.h declares the same ObjC interface by hand: keep both in sync.
 
 /// Mapped to `facebook::react::TurboModuleMethodValueKind` in SwiftTurboModuleJSI.mm.
 @objc public enum ObjCMethodKind: Int {
@@ -26,15 +26,15 @@ public final class ObjCMethod: NSObject {
 }
 
 /// Registers `moduleClass` as a TurboModule exposing `methods`. Called by the code `@TurboModule` generates.
-public func registerTurboModule(_ moduleClass: AnyClass, _ jsName: String, _ methods: [ObjCMethod]) {
+public func STMRegisterModule(_ moduleClass: AnyClass, _ jsName: String, _ methods: [ObjCMethod]) {
   let args: [AnyObject] = [moduleClass, jsName as NSString, methods as NSArray]
   withExtendedLifetime(args) {
     let ptrs = args.map { Unmanaged.passUnretained($0).toOpaque() }
-    _registerTurboModule(ptrs[0], ptrs[1], ptrs[2])
+    _STMRegisterModule(ptrs[0], ptrs[1], ptrs[2])
   }
 }
 
 /// Implemented in SwiftTurboModuleJSI.mm, which is compiled in the app target.
 /// C can't take ObjC objects, so they are passed as pointers and bridged back there.
-@_extern(c, "registerTurboModule")
-private func _registerTurboModule(_ moduleClass: UnsafeMutableRawPointer, _ jsName: UnsafeMutableRawPointer, _ methods: UnsafeMutableRawPointer)
+@_extern(c, "STMRegisterModule")
+private func _STMRegisterModule(_ moduleClass: UnsafeMutableRawPointer, _ jsName: UnsafeMutableRawPointer, _ methods: UnsafeMutableRawPointer)

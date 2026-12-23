@@ -27,7 +27,7 @@ let package = Package(
         .product(name: "SwiftCompilerPlugin", package: "swift-syntax"),
       ]
     ),
-    // Public API: macro declarations + registry types (ObjCMethod, ObjCMethodKind, registerTurboModule)
+    // Public API: macro declarations + registry types (ObjCMethod, ObjCMethodKind, STMRegisterModule)
     .target(
       name: "SwiftTurboModule",
       dependencies: ["SwiftTurboModuleMacros"],

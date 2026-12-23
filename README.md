@@ -49,19 +49,19 @@ export default TurboModuleRegistry.getEnforcing<Calc>('Calc');
 ## How it works
 
 ```
-@section init -> registerTurboModule -> SwiftTurboModule (ObjCTurboModule + method list) -> registerCxxModuleToGlobalModuleMap
+@section init -> STMRegisterModule -> SwiftTurboModule (ObjCTurboModule + method list) -> registerCxxModuleToGlobalModuleMap
 ```
 
 1. `@TurboModule` generates an initializer that runs when the app loads, before `main`:
    ```swift
    @section("__DATA,__mod_init_func")
    static let initialize_Calc: @convention(c) () -> Void = {
-     registerTurboModule(Calc.self, "Calc", [
+     STMRegisterModule(Calc.self, "Calc", [
        ObjCMethod(jsName: "add", selector: #selector(Calc.add(_:b:)), argCount: 2, kind: .object),
      ])
    }
    ```
-2. `registerTurboModule` registers a factory with `registerCxxModuleToGlobalModuleMap`.
+2. `STMRegisterModule` registers a factory with `registerCxxModuleToGlobalModuleMap`.
 3. The factory creates `SwiftTurboModule`, a subclass of React Native's `ObjCTurboModule` with the method list
    in `methodMap_`. Calls go through `invokeObjCMethod`, so argument conversion, promises and threading are
    React Native's own, the same as for Codegen modules.
