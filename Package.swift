@@ -1,23 +1,58 @@
 // swift-tools-version: 6.3
 
+import Foundation
 import PackageDescription
 import CompilerPluginSupport
 
-// React Native's C++ headers come from the test app's CocoaPods install: SPM can't depend on React Native,
+// React Native's C++ headers come from the app's CocoaPods install: SPM can't depend on React Native,
 // so the Cxx target is compiled against them with unsafe flags (local packages only).
-// The settings apply to whichever platform the app builds for; the headers are the same in every slice.
-let pods = "\(Context.packageDirectory)/Examples/SwiftTurboModuleTest/ios/Pods"
-let reactFramework = "\(pods)/React-Core-prebuilt/React.xcframework/ios-arm64_x86_64-simulator"
-let reactHeaders = "\(pods)/React-Core-prebuilt/Headers"
-let dependencyHeaders = "\(pods)/Headers/Public/ReactNativeDependencies"
+// The app's `Pods` directory is searched below the package (this repo's example app) and then in the
+// package's parents and their subdirectories (e.g. a package in the app's `node_modules`).
+// The headers are the same in every xcframework slice, so the settings apply to any platform.
 
-let reactDefines = [
-  "RCT_NEW_ARCH_ENABLED=1", "FOLLY_NO_CONFIG", "FOLLY_MOBILE=1", "FOLLY_USE_LIBCPP=1",
-  "FOLLY_CFG_NO_COROUTINES=1", "FOLLY_HAVE_CLOCK_GETTIME=1",
-].map { define -> CXXSetting in
-  let parts = define.split(separator: "=", maxSplits: 1).map(String.init)
-  return .define(parts[0], to: parts.count > 1 ? parts[1] : nil)
+/// `Pods` directory with React Native's headers in `directory` or up to `depth` levels below it.
+func findPods(in directory: URL, depth: Int) -> URL? {
+  let fileManager = FileManager.default
+  let pods = directory.appendingPathComponent("Pods")
+  if fileManager.fileExists(atPath: pods.appendingPathComponent("React-Core-prebuilt/Headers").path) { return pods }
+  guard depth > 0 else { return nil }
+  let children = (try? fileManager.contentsOfDirectory(
+    at: directory, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles
+  )) ?? []
+  return children
+    .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
+    .filter { !["Pods", "node_modules", "build"].contains($0.lastPathComponent) }
+    .sorted { $0.path < $1.path }
+    .lazy.compactMap { findPods(in: $0, depth: depth - 1) }.first
 }
+
+let packageURL = URL(fileURLWithPath: Context.packageDirectory)
+let parents = sequence(first: packageURL.deletingLastPathComponent()) {
+  let parent = $0.deletingLastPathComponent()
+  return parent.path == "/" ? nil : parent
+}
+let pods = (findPods(in: packageURL, depth: 3)
+  ?? parents.lazy.compactMap { findPods(in: $0, depth: 1) }.first
+  ?? packageURL.appendingPathComponent("Pods")).path // not found: the Cxx target builds empty
+
+let reactXCFramework = "\(pods)/React-Core-prebuilt/React.xcframework"
+let reactSlice = (try? FileManager.default.contentsOfDirectory(atPath: reactXCFramework))?
+  .sorted()
+  .first { FileManager.default.fileExists(atPath: "\(reactXCFramework)/\($0)/React.framework") } ?? ""
+
+let reactSettings: [CXXSetting] = [
+  .define("RCT_NEW_ARCH_ENABLED", to: "1"),
+  .define("FOLLY_NO_CONFIG"),
+  .define("FOLLY_MOBILE", to: "1"),
+  .define("FOLLY_USE_LIBCPP", to: "1"),
+  .define("FOLLY_CFG_NO_COROUTINES", to: "1"),
+  .define("FOLLY_HAVE_CLOCK_GETTIME", to: "1"),
+  .unsafeFlags([
+    "-F\(reactXCFramework)/\(reactSlice)",
+    "-I\(pods)/React-Core-prebuilt/Headers",
+    "-I\(pods)/Headers/Public/ReactNativeDependencies",
+  ]),
+]
 
 let package = Package(
   name: "SwiftTurboModule",
@@ -50,9 +85,7 @@ let package = Package(
     // ObjC++: ObjCTurboModule subclass, exposes only the C function STMRegisterModule
     .target(
       name: "SwiftTurboModuleCxx",
-      cxxSettings: reactDefines + [
-        .unsafeFlags(["-F\(reactFramework)", "-I\(reactHeaders)", "-I\(dependencyHeaders)"]),
-      ]
+      cxxSettings: reactSettings
     ),
     .testTarget(
       name: "SwiftTurboModuleTests",
