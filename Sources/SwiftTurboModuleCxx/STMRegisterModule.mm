@@ -1,7 +1,11 @@
-// JSI layer of SwiftTurboModule. Add this file to the app target: it needs React Native's headers.
-// The headers next to it are found automatically.
+// JSI layer of SwiftTurboModule, built by SPM with React Native's headers (see Package.swift).
 //
 // @section init -> STMRegisterModule -> SwiftTurboModule (ObjCTurboModule + method list) -> registerCxxModuleToGlobalModuleMap
+
+// React Native's headers need UIKit and the CocoaPods headers; the file is empty where either is missing (e.g. macOS).
+#if __has_include(<UIKit/UIKit.h>) && __has_include(<ReactCommon/CxxTurboModuleUtils.h>)
+
+#import "STMRegisterModule.h"
 
 #import <React/RCTBridgeModule.h>
 #import <ReactCommon/CxxTurboModuleUtils.h>
@@ -12,12 +16,8 @@
 using namespace facebook::react;
 using namespace swiftturbomodule;
 
-/// Called from Swift (ObjCMethod.swift), which passes ObjC objects as pointers.
-extern "C" void STMRegisterModule(void *classPtr, void *jsNamePtr, void *methodsPtr)
+void STMRegisterModule(Class moduleClass, NSString *jsName, NSArray *methods)
 {
-  Class moduleClass = (__bridge Class)classPtr;
-  NSString *jsName = (__bridge NSString *)jsNamePtr;
-  NSArray<ObjCMethod *> *methods = (__bridge NSArray<ObjCMethod *> *)methodsPtr;
   std::string name = jsName.UTF8String;
 
   registerCxxModuleToGlobalModuleMap(name, [=](std::shared_ptr<CallInvoker> jsInvoker) -> std::shared_ptr<TurboModule> {
@@ -31,3 +31,5 @@ extern "C" void STMRegisterModule(void *classPtr, void *jsNamePtr, void *methods
     return std::make_shared<SwiftTurboModule>(params, methods);
   });
 }
+
+#endif // UIKit and React Native headers available

@@ -38,13 +38,13 @@ export default TurboModuleRegistry.getEnforcing<Calc>('Calc');
 ## Requirements
 
 - Swift 6.3+ (`@section`), Xcode 26.4+
-- Platforms: iOS 13, macOS 10.15, tvOS 13, visionOS 1, watchOS 6 (React Native itself supports only a subset)
+- Platforms: iOS 13, macOS 10.15, tvOS 13, visionOS 1 (React Native itself supports only a subset)
 - React Native with the New Architecture (bridgeless)
 
 ## Installation
 
 1. Swift package: `File > Add Package Dependencies...` → this repo, add `SwiftTurboModule` to the app target.
-2. Add `Sources/SwiftTurboModuleJSI/SwiftTurboModuleJSI.mm` to the app target (it needs React Native's headers).
+2. Nothing to add to the app target: the `SwiftTurboModuleCxx` target builds the React Native C++ layer.
 
 ## How it works
 
