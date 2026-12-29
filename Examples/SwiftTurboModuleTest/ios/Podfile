@@ -2,7 +2,10 @@
 require Pod::Executable.execute_command('node', ['-p',
   'require.resolve("react-native/scripts/react_native_pods.rb", {paths: [process.argv[1]]})', __dir__]).strip
 
-platform :ios, min_ios_version_supported
+# Current iOS SDKs build for iOS 15.0+; React Native 0.74 itself only requires 13.4.
+MIN_IOS = Gem::Version.new('15.1')
+
+platform :ios, [Gem::Version.new(min_ios_version_supported), MIN_IOS].max.to_s
 prepare_react_native_project!
 
 target 'SwiftTurboModuleTest' do
@@ -15,5 +18,23 @@ target 'SwiftTurboModuleTest' do
 
   post_install do |installer|
     react_native_post_install(installer, config[:reactNativePath], :mac_catalyst_enabled => false)
+
+    # React Native's podspecs set their own deployment target, below what current iOS SDKs support.
+    installer.pods_project.targets.each do |pod_target|
+      pod_target.build_configurations.each do |build_config|
+        current = build_config.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+        build_config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = MIN_IOS.to_s if current && Gem::Version.new(current) < MIN_IOS
+      end
+    end
+
+    # Workaround: fmt's consteval format-string checks fail to compile with newer Apple clang.
+    # base.h defines FMT_USE_CONSTEVAL unconditionally, so patch the header itself.
+    fmt_base = File.join(installer.sandbox.root.to_s, 'fmt', 'include', 'fmt', 'base.h')
+    if File.exist?(fmt_base)
+      text = File.read(fmt_base)
+      patched = text.gsub('#  define FMT_USE_CONSTEVAL 1', '#  define FMT_USE_CONSTEVAL 0')
+      File.chmod(0644, fmt_base)
+      File.write(fmt_base, patched) if patched != text
+    end
   end
 end

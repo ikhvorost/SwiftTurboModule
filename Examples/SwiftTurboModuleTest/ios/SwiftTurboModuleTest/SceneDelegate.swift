@@ -1,22 +1,17 @@
-import React
-import React_RCTAppDelegate
-import ReactAppDependencyProvider
 import UIKit
 
-class SceneDelegate: RCTDefaultReactNativeFactoryDelegate, UIWindowSceneDelegate {
+class SceneDelegate: UIResponder, UIWindowSceneDelegate {
   var window: UIWindow?
-  var reactNativeFactory: RCTReactNativeFactory?
 
+  // RCTAppDelegate creates its window before any scene exists (React Native 0.74+); the SDK requires
+  // the UIScene life cycle, so the window is moved to the scene here.
   func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
-    guard let windowScene = scene as? UIWindowScene else { return }
-    dependencyProvider = RCTAppDependencyProvider()
-    reactNativeFactory = RCTReactNativeFactory(delegate: self)
-    window = UIWindow(windowScene: windowScene)
-    reactNativeFactory?.startReactNative(withModuleName: "SwiftTurboModuleTest", in: window, connectionOptions: connectionOptions)
-  }
+    guard let windowScene = scene as? UIWindowScene,
+          let window = (UIApplication.shared.delegate as? AppDelegate)?.window
+    else { return }
 
-  // Always load the JS bundle embedded at build time, so Metro is not needed.
-  override func bundleURL() -> URL? {
-    Bundle.main.url(forResource: "main", withExtension: "jsbundle")
+    window.windowScene = windowScene
+    window.makeKeyAndVisible()
+    self.window = window
   }
 }

@@ -38,8 +38,8 @@ export default TurboModuleRegistry.getEnforcing<Calc>('Calc');
 ## Requirements
 
 - Swift 6.3+ (`@section`), Xcode 26.4+
-- Platforms: iOS 13, macOS 10.15, tvOS 13, visionOS 1 (React Native itself supports only a subset)
-- React Native with the New Architecture (bridgeless)
+- Platforms: iOS 13.4, macOS 10.15, tvOS 13, visionOS 1 (React Native itself supports only a subset)
+- React Native 0.74+ with the New Architecture (bridgeless): the first release with `registerCxxModuleToGlobalModuleMap`
 
 ## Installation
 

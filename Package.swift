@@ -4,55 +4,45 @@ import Foundation
 import PackageDescription
 import CompilerPluginSupport
 
-// React Native's C++ headers come from the app's CocoaPods install: SPM can't depend on React Native,
+// React Native's headers come from the app's CocoaPods install: SPM can't depend on React Native,
 // so the Cxx target is compiled against them with unsafe flags (local packages only).
 // The app's `Pods` directory is searched below the package (this repo's example app) and then in the
 // package's parents and their subdirectories (e.g. a package in the app's `node_modules`).
-// The headers are the same in every xcframework slice, so the settings apply to any platform.
+// Every pod's public headers are searched, as CocoaPods does for the app target (React Native 0.74+),
+// plus `React.framework` of the prebuilt React Native core (0.87+), whose headers are the same in every slice.
+
+func exists(_ path: String) -> Bool { FileManager.default.fileExists(atPath: path) }
+
+func subdirectories(of path: String) -> [String] {
+  let urls = (try? FileManager.default.contentsOfDirectory(
+    at: URL(fileURLWithPath: path), includingPropertiesForKeys: nil, options: .skipsHiddenFiles
+  )) ?? []
+  return urls.filter(\.hasDirectoryPath).map(\.path).sorted()
+}
 
 /// `Pods` directory with React Native's headers in `directory` or up to `depth` levels below it.
-func findPods(in directory: URL, depth: Int) -> URL? {
-  let fileManager = FileManager.default
-  let pods = directory.appendingPathComponent("Pods")
-  if fileManager.fileExists(atPath: pods.appendingPathComponent("React-Core-prebuilt/Headers").path) { return pods }
+func findPods(in directory: String, depth: Int) -> String? {
+  let pods = "\(directory)/Pods"
+  if exists("\(pods)/Headers/Public/ReactCommon") { return pods }
   guard depth > 0 else { return nil }
-  let children = (try? fileManager.contentsOfDirectory(
-    at: directory, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles
-  )) ?? []
-  return children
-    .filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
-    .filter { !["Pods", "node_modules", "build"].contains($0.lastPathComponent) }
-    .sorted { $0.path < $1.path }
+  return subdirectories(of: directory)
+    .filter { !["Pods", "node_modules", "build"].contains(URL(fileURLWithPath: $0).lastPathComponent) }
     .lazy.compactMap { findPods(in: $0, depth: depth - 1) }.first
 }
 
-let packageURL = URL(fileURLWithPath: Context.packageDirectory)
-let parents = sequence(first: packageURL.deletingLastPathComponent()) {
-  let parent = $0.deletingLastPathComponent()
-  return parent.path == "/" ? nil : parent
+let packageDirectory = Context.packageDirectory
+let parents = sequence(first: URL(fileURLWithPath: packageDirectory).deletingLastPathComponent().path) {
+  $0 == "/" ? nil : URL(fileURLWithPath: $0).deletingLastPathComponent().path
 }
-let pods = (findPods(in: packageURL, depth: 3)
+let pods = findPods(in: packageDirectory, depth: 3)
   ?? parents.lazy.compactMap { findPods(in: $0, depth: 1) }.first
-  ?? packageURL.appendingPathComponent("Pods")).path // not found: the Cxx target builds empty
+  ?? "\(packageDirectory)/Pods" // not found: the Cxx target builds empty
 
-let reactXCFramework = "\(pods)/React-Core-prebuilt/React.xcframework"
-let reactSlice = (try? FileManager.default.contentsOfDirectory(atPath: reactXCFramework))?
-  .sorted()
-  .first { FileManager.default.fileExists(atPath: "\(reactXCFramework)/\($0)/React.framework") } ?? ""
-
-let reactSettings: [CXXSetting] = [
-  .define("RCT_NEW_ARCH_ENABLED", to: "1"),
-  .define("FOLLY_NO_CONFIG"),
-  .define("FOLLY_MOBILE", to: "1"),
-  .define("FOLLY_USE_LIBCPP", to: "1"),
-  .define("FOLLY_CFG_NO_COROUTINES", to: "1"),
-  .define("FOLLY_HAVE_CLOCK_GETTIME", to: "1"),
-  .unsafeFlags([
-    "-F\(reactXCFramework)/\(reactSlice)",
-    "-I\(pods)/React-Core-prebuilt/Headers",
-    "-I\(pods)/Headers/Public/ReactNativeDependencies",
-  ]),
-]
+let publicHeaders = "\(pods)/Headers/Public"
+let reactFramework = subdirectories(of: "\(pods)/React-Core-prebuilt/React.xcframework")
+  .first { exists("\($0)/React.framework") }
+let reactHeaderFlags = ([publicHeaders] + subdirectories(of: publicHeaders)).map { "-I\($0)" }
+  + (reactFramework.map { ["-F\($0)"] } ?? [])
 
 let package = Package(
   name: "SwiftTurboModule",
@@ -85,7 +75,7 @@ let package = Package(
     // ObjC++: ObjCTurboModule subclass, exposes only the C function STMRegisterModule
     .target(
       name: "SwiftTurboModuleCxx",
-      cxxSettings: reactSettings
+      cxxSettings: [.unsafeFlags(reactHeaderFlags)]
     ),
     .testTarget(
       name: "SwiftTurboModuleTests",

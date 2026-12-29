@@ -3,6 +3,11 @@
 // @section init -> STMRegisterModule -> SwiftTurboModule (ObjCTurboModule + method list) -> registerCxxModuleToGlobalModuleMap
 
 // React Native's headers need UIKit and the CocoaPods headers; the file is empty where either is missing (e.g. macOS).
+#if __has_include(<UIKit/UIKit.h>) && __has_include(<React/RCTBridgeModule.h>) \
+    && !__has_include(<ReactCommon/CxxTurboModuleUtils.h>)
+#error "SwiftTurboModule requires React Native 0.74+ (registerCxxModuleToGlobalModuleMap)"
+#endif
+
 #if __has_include(<UIKit/UIKit.h>) && __has_include(<ReactCommon/CxxTurboModuleUtils.h>)
 
 #import "STMRegisterModule.h"
